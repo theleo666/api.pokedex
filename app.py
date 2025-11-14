@@ -25,25 +25,15 @@ class Pokemon(db.Model):
     nombre = db.Column(db.String(100), nullable=False)
     tipo = db.Column(db.String(50), nullable=False)
     nivel = db.Column(db.Integer, nullable=False)
-    fecha_captura = db.Column(db.String(50), nullable=False)  # Usamos String para simplificar
+    fecha_captura = db.Column(db.String(50), nullable=False)
     evolucion = db.Column(db.String(100))
     descripcion = db.Column(db.Text)
     
-    def to_dict(self):
-        return {
-            'id': self.id,
-            'nombre': self.nombre,
-            'tipo': self.tipo,
-            'nivel': self.nivel,
-            'fecha_captura': self.fecha_captura,
-            'evolucion': self.evolucion,
-            'descripcion': self.descripcion
-        }
-
 @app.route('/', methods=['GET'])
 def get_all_pokemones_json():
     """
     Ruta principal. Devuelve todos los pokémones en formato JSON.
+    Esta ruta reemplaza la visualización HTML.
     """
     try:
         pokemones = Pokemon.query.all()
@@ -85,17 +75,16 @@ def setup_db():
 # ENDPOINTS CRUD (Rutas JSON con prefijo /api)
 # =======================================================
 
-# Endpoint para obtener todos los pokémones (JSON)
+# Endpoint para obtener todos los pokémones (JSON) - Endpoint duplicado para seguir la convención /api
 @app.route('/api/pokemones', methods=['GET'])
 def get_pokemones():
     return get_all_pokemones_json()
 
-# Endpoint para obtener un pokémon específico por ID
 @app.route('/api/pokemones/<int:id>', methods=['GET'])
 def get_pokemon(id):
     pokemon = Pokemon.query.get(id)
     if pokemon is None:
-        return jsonify({'msg': 'Pokémon no encontrado'}), 404
+        return jsonify({'msg':'Pokémon no encontrado'}), 404
     return jsonify({
         'id': pokemon.id,
         'nombre': pokemon.nombre,
@@ -112,11 +101,10 @@ def delete_pokemon(id):
     pokemon = Pokemon.query.get(id)
     
     if pokemon is None:
-        return jsonify({'msg': 'Pokémon no encontrado'}), 404
-    
+        return jsonify({'msg':'Pokémon no encontrado'}), 404
     db.session.delete(pokemon)
     db.session.commit()
-    return jsonify({'msg': 'Pokémon eliminado correctamente'}), 200
+    return jsonify({'msg':'Pokémon eliminado correctamente'}), 200
 
 # Agregar nuevo pokémon
 @app.route('/api/pokemones', methods=['POST'])
@@ -124,39 +112,40 @@ def insert_pokemon():
     try:
         data = request.get_json()
         
-        # Validar campos obligatorios
+        # Verificar campos obligatorios
         campos_obligatorios = ['nombre', 'tipo', 'nivel', 'fecha_captura']
         for campo in campos_obligatorios:
-            if campo not in data or not data[campo]:
-                return jsonify({'msg': f'Error: El campo {campo} es obligatorio'}), 400
+            if campo not in data:
+                return jsonify({'msg': f'Error: Falta el campo {campo}'}), 400
         
         nuevo_pokemon = Pokemon(
-            nombre=data['nombre'],
-            tipo=data['tipo'],
-            nivel=data['nivel'],
-            fecha_captura=data['fecha_captura'],
-            evolucion=data.get('evolucion', ''), 
-            descripcion=data.get('descripcion', '')
+            nombre = data['nombre'],
+            tipo = data['tipo'],
+            nivel = data['nivel'],
+            fecha_captura = data['fecha_captura'],
+            evolucion = data.get('evolucion'), 
+            descripcion = data.get('descripcion')
         )
         
         db.session.add(nuevo_pokemon)
         db.session.commit()
         
-        return jsonify({
-            'msg': 'Pokémon agregado correctamente',
-            'pokemon': nuevo_pokemon.to_dict()
-        }), 201
+        return jsonify({'msg':'Pokémon agregado correctamente'}), 201
         
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({'msg': 'Error: El Pokémon ya existe (Integrity)'}), 400
+    
     except Exception as e:
         db.session.rollback()
-        return jsonify({'msg': f'Error inesperado: {str(e)}'}), 500
+        return jsonify({'msg': f'Error inesperado o falta de campo: {str(e)}'}), 500
 
 # Actualizar un pokémon
 @app.route('/api/pokemones/<int:id>', methods=['PATCH'])
 def update_pokemon(id):
     pokemon = Pokemon.query.get(id)
     if pokemon is None:
-        return jsonify({'msg': 'Pokémon no encontrado'}), 404
+        return jsonify({'msg':'Pokémon no encontrado'}), 404
     
     data = request.get_json()
     
@@ -176,34 +165,7 @@ def update_pokemon(id):
         
     db.session.commit()
     
-    return jsonify({
-        'msg': 'Pokémon actualizado correctamente',
-        'pokemon': pokemon.to_dict()
-    }), 200
-
-# Búsqueda de pokémones por tipo
-@app.route('/api/pokemones/buscar/tipo/<string:tipo>', methods=['GET'])
-def buscar_por_tipo(tipo):
-    pokemones = Pokemon.query.filter(Pokemon.tipo.ilike(f'%{tipo}%')).all()
-    lista_pokemones = [pokemon.to_dict() for pokemon in pokemones]
-    
-    return jsonify({
-        'tipo_buscado': tipo,
-        'resultados': lista_pokemones,
-        'total': len(lista_pokemones)
-    })
-
-# Búsqueda de pokémones por nombre
-@app.route('/api/pokemones/buscar/nombre/<string:nombre>', methods=['GET'])
-def buscar_por_nombre(nombre):
-    pokemones = Pokemon.query.filter(Pokemon.nombre.ilike(f'%{nombre}%')).all()
-    lista_pokemones = [pokemon.to_dict() for pokemon in pokemones]
-    
-    return jsonify({
-        'nombre_buscado': nombre,
-        'resultados': lista_pokemones,
-        'total': len(lista_pokemones)
-    })
+    return jsonify({'msg':'Pokémon actualizado correctamente'}), 200
 
 if __name__ == '__main__':
     app.run(debug=True)
